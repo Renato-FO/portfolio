@@ -1,131 +1,102 @@
-import arrowRight from "@/images/arrowRight.png";
-import api from "@/pages/api/mail/sendMail";
-import Image from "next/image";
-import { useState } from "react";
-import Toast from "./Toast";
+import { FormEvent, useState } from "react";
+import { Content, PROFILE } from "@/content/types";
 
 interface Props {
-  title: string;
-  subtitle: string;
-  contact_name_label: string;
-  contact_name_placeholder: string;
-  contact_email_label: string;
-  contact_email_placeholder: string;
-  contact_message_label: string;
-  contact_message_placeholder: string;
-  contact_send: string;
+  contact: Content["contact"];
+  resumeLabel: string;
 }
 
-export default function Contact({
-  title,
-  subtitle,
-  contact_name_label,
-  contact_name_placeholder,
-  contact_email_label,
-  contact_email_placeholder,
-  contact_message_label,
-  contact_message_placeholder,
-  contact_send,
-}: Props) {
-  const [name, setName] = useState(""),
-    [mail, setMail] = useState(""),
-    [message, setMessage] = useState(""),
-    [disabled, setDisabled] = useState(false),
-    [showMessage, setShowMessage] = useState(false);
+type Status = "idle" | "sending" | "sent" | "error";
 
-  const sendMail = () => {
-    let data = {
-      name,
-      mail,
-      message,
-    };
+function Field({ label, name, type = "text", textarea }: { label: string; name: string; type?: string; textarea?: boolean }) {
+  const cls =
+    "mt-3 w-full resize-none bg-transparent pb-3 text-lg outline-none placeholder:text-muted/50";
+  return (
+    <label className="block border-b border-ink/80 transition-colors focus-within:border-accent">
+      <span className="eyebrow">{label}</span>
+      {textarea ? (
+        <textarea name={name} required rows={3} className={cls} />
+      ) : (
+        <input name={name} type={type} required className={cls} />
+      )}
+    </label>
+  );
+}
 
-    setDisabled(true);
+export default function Contact({ contact, resumeLabel }: Props) {
+  const [status, setStatus] = useState<Status>("idle");
+  const words = contact.title.replace(/\.$/, "");
 
-    fetch("/api/mail/sendMail", {
-      method: "POST",
-      headers: {
-        Accept: "application/json, text/plain, */*",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(data),
-    }).then((res: any) => {
-      if (res.status === 200) {
-        setDisabled(false);
-        setShowMessage(true);
-      }
-    });
+  const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const data = new FormData(form);
+    setStatus("sending");
+    try {
+      const res = await fetch("/api/mail/sendMail", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: data.get("name"),
+          mail: data.get("email"),
+          message: data.get("message"),
+        }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      form.reset();
+      setStatus("sent");
+    } catch {
+      setStatus("error");
+    }
   };
 
   return (
-    <section id="contact" className="w-full h-screen bgCustomized flex">
-      <div className="content flex flex-col px-2 my-auto sm:mt-24 items-center">
-        <h1 className="w-full text-center text-4xl lg:text-6xl font-bold text-primary-green">
-          {title}
-        </h1>
-        <h3 className="hidden md:flex text-2xl text-center text-primary-green font-semibold max-w-lg mt-4">
-          {subtitle}
-        </h3>
-        <div className="mt-6 w-full grid grid-cols-2 text-primary-green gap-6">
-          <div>
-            <label htmlFor="name" className="text-sm md:text-lg font-semibold">
-              {contact_name_label}
-            </label>
-            <input
-              id="name"
-              type="text"
-              placeholder={contact_name_placeholder}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full py-2 bg-primary-blue border-b-2 border-primary-green mt-2 px-2 focus:ring-0 focus:outline-none rounded-sm placeholder-primary-green placeholder-opacity-60 placeholder:font-semibold"
-            />
-          </div>
-          <div>
-            <label htmlFor="email" className="text-sm md:text-lg font-semibold">
-              {contact_email_label}
-            </label>
-            <input
-              id="email"
-              type="email"
-              placeholder={contact_email_placeholder}
-              onChange={(e) => setMail(e.target.value)}
-              className="w-full py-2 bg-primary-blue border-b-2 border-primary-green mt-2 px-2 focus:ring-0 focus:outline-none rounded-sm placeholder-primary-green placeholder-opacity-60 placeholder:font-semibold"
-            />
-          </div>
-          <div className="col-span-2">
-            <label
-              htmlFor="message"
-              className="text-sm md:text-lg font-semibold"
-            >
-              {contact_message_label}
-            </label>
-            <textarea
-              name="message"
-              id="message"
-              cols={30}
-              rows={6}
-              placeholder={contact_message_placeholder}
-              onChange={(e) => setMessage(e.target.value)}
-              className="w-full py-2 bg-primary-blue border-b-2 border-primary-green mt-2 px-2 focus:ring-0 focus:outline-none rounded-sm placeholder-primary-green placeholder-opacity-60 placeholder:font-semibold"
-            ></textarea>
-          </div>
+    <section id="contact" className="border-t hairline">
+      <div className="container-x py-28 md:py-40">
+        <div data-reveal>
+          <p className="eyebrow">04 — {contact.eyebrow}</p>
+          <h2 className="mt-6 text-[16vw] font-medium leading-[0.92] tracking-[-0.05em] lg:text-[8.5rem] xl:text-[9rem]">
+            {words}
+            <span className="text-accent">.</span>
+          </h2>
         </div>
-        <button
-          disabled={disabled}
-          onClick={sendMail}
-          className={`border-2 border-primary-green w-52 py-2 rounded-md mt-4 font-semibold text-primary-green flex items-center gap-2 justify-center placeholder-primary-green placeholder-opacity-60 placeholder:font-semibold ${
-            disabled ? "cursor-progress" : ""
-          }`}
-        >
-          {contact_send}
-          <Image alt={contact_send} src={arrowRight} height={15} />
-        </button>
+
+        <div className="mt-16 grid gap-16 md:mt-20 lg:grid-cols-12 lg:gap-24">
+          <div data-reveal className="flex flex-col gap-8 lg:col-span-5">
+            <p className="text-pretty text-lg leading-relaxed text-muted md:text-xl">{contact.lead}</p>
+            <a
+              href={`mailto:${PROFILE.email}`}
+              className="link-underline self-start break-all font-serif text-3xl italic md:text-[2.25rem] md:leading-tight lg:whitespace-nowrap lg:break-normal"
+            >
+              {PROFILE.email}&nbsp;→
+            </a>
+            <div className="flex flex-wrap gap-x-7 gap-y-2">
+              <a href={PROFILE.github} target="_blank" rel="noreferrer" className="link-underline">GitHub ↗</a>
+              <a href={PROFILE.linkedin} target="_blank" rel="noreferrer" className="link-underline">LinkedIn ↗</a>
+              <a href={PROFILE.resume} target="_blank" rel="noreferrer" className="link-underline">{resumeLabel} (PDF) ↗</a>
+            </div>
+          </div>
+
+          <form data-reveal onSubmit={onSubmit} className="flex flex-col gap-9 lg:col-span-7">
+            <Field label={contact.name} name="name" />
+            <Field label={contact.email} name="email" type="email" />
+            <Field label={contact.message} name="message" textarea />
+            <div className="flex flex-wrap items-center gap-6">
+              <button
+                type="submit"
+                disabled={status === "sending"}
+                className="rounded-full bg-ink px-6 py-3 text-bg transition-colors hover:bg-accent disabled:opacity-60"
+              >
+                {status === "sending" ? contact.sending : `${contact.send} →`}
+              </button>
+              <p role="status" className={status === "error" ? "text-accent" : "text-muted"}>
+                {status === "sent" && contact.success}
+                {status === "error" && contact.error}
+              </p>
+            </div>
+          </form>
+        </div>
       </div>
-      <Toast
-        show={showMessage}
-        onClose={() => {
-          return setShowMessage(false);
-        }}
-      />
     </section>
   );
 }
